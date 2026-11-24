@@ -9,6 +9,7 @@ type Task struct {
 	LastModified string `json:"last_modified"`
 	Priority     int    `json:"priority"`
 	Color        string `json:"color"`
+	Completed    bool   `json:"completed"`
 
 	ListID uint `json:"list_id"`
 	List   List `json:"list"`

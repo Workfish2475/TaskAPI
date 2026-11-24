@@ -109,6 +109,6 @@ func RegisterTagRoutes(rg *gin.RouterGroup, db *gorm.DB) {
 	tags.GET("/:id", getTag(db))
 
 	tags.POST("", createTag(db))
-	tags.POST("/:id", updateTag(db))
+	tags.PATCH("/:id", updateTag(db))
 	tags.DELETE("/:id", deleteTag(db))
 }
