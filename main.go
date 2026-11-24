@@ -1,8 +1,9 @@
 package main
 
 import (
-	"fmt"
+	"log"
 	"net/http"
+	"os"
 	"todoAPI/db"
 	"todoAPI/routes"
 
@@ -24,7 +25,13 @@ func main() {
 
 	routes.RegisterRoutes(r, database)
 
-	addr := "localhost:8080"
-	fmt.Printf("Health check: http://%s/health-check\n", addr)
-	r.Run(addr)
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+
+	addr := ":" + port
+	if err := r.Run(addr); err != nil {
+		log.Fatal(err)
+	}
 }

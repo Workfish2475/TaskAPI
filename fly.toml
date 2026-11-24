@@ -3,6 +3,11 @@
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
 #
 
+# fly.toml app configuration file generated for taskapi on 2026-11-24T21:33:54Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
 app = 'taskapi'
 primary_region = 'dfw'
 
@@ -12,6 +17,11 @@ primary_region = 'dfw'
 
 [env]
   PORT = '8080'
+  DB_PATH = '/data/todo.db'
+
+[mounts]
+  source = 'data'
+  destination = '/data'
 
 [http_service]
   internal_port = 8080
