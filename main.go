@@ -2,10 +2,11 @@ package main
 
 import (
 	"fmt"
-	"github.com/gin-gonic/gin"
 	"net/http"
 	"todoAPI/db"
 	"todoAPI/routes"
+
+	"github.com/gin-gonic/gin"
 )
 
 func healthCheck(c *gin.Context) {

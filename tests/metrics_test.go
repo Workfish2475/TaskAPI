@@ -346,10 +346,12 @@ func TestGetTasksByTagTimespanMetricsWeek(t *testing.T) {
 }
 
 func TestGetTasksByTagTimespanMetricsInvalid(t *testing.T) {
+	t.Setenv("API_TOKEN", "test-token")
 	r, _ := setupTestRouter(t)
 
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("GET", "/api/metrics/tasks/by-tag/invalid", nil)
+	req.Header.Set("Authorization", "Bearer test-token")
 	r.ServeHTTP(w, req)
 
 	if w.Code != http.StatusBadRequest {
