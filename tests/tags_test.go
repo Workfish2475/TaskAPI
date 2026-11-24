@@ -3,15 +3,16 @@ package tests
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/gin-gonic/gin"
-	"gorm.io/driver/sqlite"
-	"gorm.io/gorm"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"todoAPI/models"
 	"todoAPI/routes"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
 )
 
 func setupTestRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
@@ -83,6 +84,61 @@ func TestCreateTagBadJSON(t *testing.T) {
 	r, _ := setupTestRouter(t)
 
 	req, _ := http.NewRequest("POST", "/api/tags", bytes.NewBufferString(`not json`))
+	req.Header.Set("Content-Type", "application/json")
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("got status %d, want %d", w.Code, http.StatusBadRequest)
+	}
+}
+
+func TestUpdateTag(t *testing.T) {
+	r, db := setupTestRouter(t)
+	db.Create(&models.Tag{Name: "errands", Color: "#FF8800"})
+
+	body := bytes.NewBufferString(`{"name":"chores"}`)
+	req, _ := http.NewRequest("PATCH", "/api/tags/1", body)
+	req.Header.Set("Content-Type", "application/json")
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("got status %d, want %d", w.Code, http.StatusOK)
+	}
+
+	var saved models.Tag
+	db.First(&saved, 1)
+	if saved.Name != "chores" {
+		t.Errorf("name = %q, want %q", saved.Name, "chores")
+	}
+	if saved.Color != "#FF8800" {
+		t.Errorf("color = %q, want it unchanged", saved.Color)
+	}
+}
+
+func TestUpdateTagNotFound(t *testing.T) {
+	r, _ := setupTestRouter(t)
+
+	body := bytes.NewBufferString(`{"name":"chores"}`)
+	req, _ := http.NewRequest("PATCH", "/api/tags/999", body)
+	req.Header.Set("Content-Type", "application/json")
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusNotFound {
+		t.Errorf("got status %d, want %d", w.Code, http.StatusNotFound)
+	}
+}
+
+func TestUpdateTagBadJSON(t *testing.T) {
+	r, db := setupTestRouter(t)
+	db.Create(&models.Tag{Name: "errands"})
+
+	req, _ := http.NewRequest("PATCH", "/api/tags/1", bytes.NewBufferString(`not json`))
 	req.Header.Set("Content-Type", "application/json")
 
 	w := httptest.NewRecorder()

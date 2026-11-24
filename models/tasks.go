@@ -1,5 +1,7 @@
 package models
 
+import "time"
+
 type Task struct {
 	ID           uint   `gorm:"primaryKey" json:"id"`
 	Title        string `gorm:"not null" json:"title"`
@@ -12,4 +14,7 @@ type Task struct {
 	List   List `json:"list"`
 
 	Tags []Tag `gorm:"many2many:task_tags" json:"tags"`
+
+	StartDate *time.Time `json:"start_date"`
+	DueDate   *time.Time `json:"due_date"`
 }
