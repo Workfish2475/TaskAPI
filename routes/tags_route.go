@@ -8,6 +8,23 @@ import (
 	"gorm.io/gorm"
 )
 
+func createTag(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var tag models.Tag
+		if err := c.ShouldBindJSON(&tag); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		if err := db.Create(&tag).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusCreated, tag)
+	}
+}
+
 func getTags(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var tags []models.Tag
@@ -39,4 +56,6 @@ func RegisterTagRoutes(rg *gin.RouterGroup, db *gorm.DB) {
 
 	tags.GET("", getTags(db))
 	tags.GET("/:id", getTag(db))
+
+	tags.POST("", createTag(db))
 }

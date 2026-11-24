@@ -1,14 +1,15 @@
 package tests
 
 import (
+	"bytes"
+	"encoding/json"
+	"github.com/gin-gonic/gin"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
-
-	"github.com/gin-gonic/gin"
-	"gorm.io/driver/sqlite"
-	"gorm.io/gorm"
 	"todoAPI/models"
 	"todoAPI/routes"
 )
@@ -49,5 +50,45 @@ func TestGetTagNotFound(t *testing.T) {
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("got status %d, want %d", w.Code, http.StatusNotFound)
+	}
+}
+
+func TestCreateTag(t *testing.T) {
+	r, db := setupTestRouter(t)
+
+	body := bytes.NewBufferString(`{"name":"errands","color":"#FF8800"}`)
+	req, _ := http.NewRequest("POST", "/api/tags", body)
+	req.Header.Set("Content-Type", "application/json")
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusCreated {
+		t.Fatalf("got status %d, want %d", w.Code, http.StatusCreated)
+	}
+
+	var got models.Tag
+	json.Unmarshal(w.Body.Bytes(), &got)
+	if got.Name != "errands" || got.ID == 0 {
+		t.Errorf("unexpected response: %+v", got)
+	}
+
+	var saved models.Tag
+	if err := db.First(&saved, got.ID).Error; err != nil {
+		t.Errorf("tag was not saved: %v", err)
+	}
+}
+
+func TestCreateTagBadJSON(t *testing.T) {
+	r, _ := setupTestRouter(t)
+
+	req, _ := http.NewRequest("POST", "/api/tags", bytes.NewBufferString(`not json`))
+	req.Header.Set("Content-Type", "application/json")
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("got status %d, want %d", w.Code, http.StatusBadRequest)
 	}
 }

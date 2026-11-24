@@ -8,6 +8,23 @@ import (
 	"gorm.io/gorm"
 )
 
+func createTask(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var task models.Task
+		if err := c.ShouldBindJSON(&task); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		if err := db.Create(&task).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusCreated, task)
+	}
+}
+
 func getTasks(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var tasks []models.Task
@@ -39,4 +56,6 @@ func RegisterTaskRoutes(rg *gin.RouterGroup, db *gorm.DB) {
 
 	tasks.GET("", getTasks(db))
 	tasks.GET("/:id", getTask(db))
+
+	tasks.POST("", createTask(db))
 }

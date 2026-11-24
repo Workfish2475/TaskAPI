@@ -8,6 +8,23 @@ import (
 	"gorm.io/gorm"
 )
 
+func createList(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var list models.List
+		if err := c.ShouldBindJSON(&list); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		if err := db.Create(&list).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusCreated, list)
+	}
+}
+
 func getLists(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var lists []models.List
@@ -39,4 +56,6 @@ func RegisterListRoutes(rg *gin.RouterGroup, db *gorm.DB) {
 
 	lists.GET("", getLists(db))
 	lists.GET("/:id", getList(db))
+
+	lists.POST("", createList(db))
 }
