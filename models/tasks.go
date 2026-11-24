@@ -1,0 +1,15 @@
+package models
+
+type Task struct {
+	ID           uint   `gorm:"primaryKey" json:"id"`
+	Title        string `gorm:"not null" json:"title"`
+	Description  string `json:"description"`
+	LastModified string `json:"last_modified"`
+	Priority     int    `json:"priority"`
+	Color        string `json:"color"`
+
+	ListID uint `json:"list_id"`
+	List   List `json:"list"`
+
+	Tags []Tag `gorm:"many2many:task_tags" json:"tags"`
+}
