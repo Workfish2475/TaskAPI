@@ -4,11 +4,55 @@ import (
 	"crypto/subtle"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/gin-gonic/gin"
+	"golang.org/x/time/rate"
 	"gorm.io/gorm"
 )
+
+func RateLimiter() gin.HandlerFunc {
+	type client struct {
+		limiter *rate.Limiter
+	}
+
+	rateLimit := 10
+	if val, err := strconv.Atoi(os.Getenv("RATE_LIMIT")); err == nil {
+		rateLimit = val
+	}
+
+	burstLimit := 20
+	if val, err := strconv.Atoi(os.Getenv("BURST_LIMIT")); err == nil {
+		burstLimit = val
+	}
+
+	var (
+		mu      sync.Mutex
+		clients = make(map[string]*client)
+	)
+
+	return func(c *gin.Context) {
+		ip := c.ClientIP()
+
+		mu.Lock()
+		if _, exists := clients[ip]; !exists {
+			clients[ip] = &client{limiter: rate.NewLimiter(rate.Limit(rateLimit), burstLimit)}
+		}
+		cl := clients[ip]
+		mu.Unlock()
+
+		if !cl.limiter.Allow() {
+			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
+				"error": "rate limit exceeded",
+			})
+			return
+		}
+
+		c.Next()
+	}
+}
 
 func tokenAuthMiddleware() gin.HandlerFunc {
 	expectedToken := os.Getenv("API_TOKEN")
@@ -41,6 +85,8 @@ func tokenAuthMiddleware() gin.HandlerFunc {
 
 func RegisterRoutes(r *gin.Engine, db *gorm.DB) {
 	api := r.Group("/api", tokenAuthMiddleware())
+
+	api.Use(RateLimiter())
 
 	RegisterTagRoutes(api, db)
 	RegisterListRoutes(api, db)
