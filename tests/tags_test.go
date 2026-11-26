@@ -29,6 +29,14 @@ func setupTestRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 	return r, db
 }
 
+func authedGet(r http.Handler, url string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("GET", url, nil)
+	req.Header.Set("Authorization", "Bearer test-token")
+	r.ServeHTTP(w, req)
+	return w
+}
+
 func TestGetTag(t *testing.T) {
 	r, db := setupTestRouter(t)
 	db.Create(&models.Tag{Name: "errands"})

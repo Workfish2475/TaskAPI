@@ -9,6 +9,52 @@ import (
 	"gorm.io/gorm"
 )
 
+func getTasksSince(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		sinceParam := c.Query("date")
+
+		if sinceParam == "" {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "date query parameter is required",
+			})
+			return
+		}
+
+		var since time.Time
+		var err error
+
+		since, err = time.Parse(time.RFC3339, sinceParam)
+
+		if err != nil {
+			since, err = time.Parse("2006-01-02", sinceParam)
+		}
+
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "invalid date parameter; expected YYYY-MM-DD or RFC3339 datetime",
+			})
+			return
+		}
+
+		var tasks []models.Task
+
+		err = db.WithContext(c.Request.Context()).
+			Preload("List").
+			Preload("Tags").
+			Where("completed = ? AND due_date >= ?", false, since).
+			Find(&tasks).Error
+
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": err.Error(),
+			})
+			return
+		}
+
+		c.JSON(http.StatusOK, tasks)
+	}
+}
+
 func getTasksTimespan(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		timespan := c.Param("timespan")
@@ -171,6 +217,7 @@ func RegisterTaskRoutes(rg *gin.RouterGroup, db *gorm.DB) {
 
 	tasks.GET("", getTasks(db))
 	tasks.GET("/:id", getTask(db))
+	tasks.GET("/since", getTasksSince(db))
 
 	tasks.POST("", createTask(db))
 	tasks.POST("/:id", updateTask(db))
