@@ -36,6 +36,8 @@ func getTasksSince(db *gorm.DB) gin.HandlerFunc {
 			return
 		}
 
+		since = since.UTC()
+
 		var tasks []models.Task
 
 		err = db.WithContext(c.Request.Context()).
