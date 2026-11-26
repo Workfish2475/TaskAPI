@@ -3,7 +3,6 @@ package tests
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 	"todoAPI/models"
@@ -60,9 +59,7 @@ func TestGetTasksTimespanMetricsToday(t *testing.T) {
 	db.Create(&models.Task{Title: "Yesterday done", Completed: true, DueDate: &yesterday})
 	db.Create(&models.Task{Title: "No due date", Completed: true})
 
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/api/metrics/tasks/timespan/today", nil)
-	r.ServeHTTP(w, req)
+	w := authedGet(r, "/api/metrics/tasks/timespan/today")
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("got status %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
@@ -115,9 +112,7 @@ func TestGetTasksTimespanMetricsWeek(t *testing.T) {
 	db.Create(&models.Task{Title: "Wed task", Completed: false, DueDate: &wednesday})
 	db.Create(&models.Task{Title: "Prev week", Completed: true, DueDate: &lastWeek})
 
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/api/metrics/tasks/timespan/week", nil)
-	r.ServeHTTP(w, req)
+	w := authedGet(r, "/api/metrics/tasks/timespan/week")
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("got status %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
@@ -156,9 +151,7 @@ func TestGetTasksTimespanMetricsYear(t *testing.T) {
 	db.Create(&models.Task{Title: "Jun done", Completed: true, DueDate: &juneTask})
 	db.Create(&models.Task{Title: "Last year", Completed: true, DueDate: &prevYear})
 
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/api/metrics/tasks/timespan/year", nil)
-	r.ServeHTTP(w, req)
+	w := authedGet(r, "/api/metrics/tasks/timespan/year")
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("got status %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
@@ -186,9 +179,7 @@ func TestGetTasksTimespanMetricsYear(t *testing.T) {
 func TestGetTasksTimespanMetricsInvalid(t *testing.T) {
 	r, _ := setupTestRouter(t)
 
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/api/metrics/tasks/timespan/invalid", nil)
-	r.ServeHTTP(w, req)
+	w := authedGet(r, "/api/metrics/tasks/timespan/invalid")
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("got status %d, want %d", w.Code, http.StatusBadRequest)
@@ -215,9 +206,7 @@ func TestGetTasksByListTimespanMetricsToday(t *testing.T) {
 	db.Create(&models.Task{Title: "Groceries", Completed: true, ListID: homeList.ID, DueDate: &dueToday})
 	db.Create(&models.Task{Title: "Old work task", Completed: true, ListID: workList.ID, DueDate: &dueYesterday})
 
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/api/metrics/tasks/by-list/today", nil)
-	r.ServeHTTP(w, req)
+	w := authedGet(r, "/api/metrics/tasks/by-list/today")
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("got status %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
@@ -257,9 +246,7 @@ func TestGetTasksByListTimespanMetricsToday(t *testing.T) {
 func TestGetTasksByListTimespanMetricsInvalid(t *testing.T) {
 	r, _ := setupTestRouter(t)
 
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/api/metrics/tasks/by-list/invalid", nil)
-	r.ServeHTTP(w, req)
+	w := authedGet(r, "/api/metrics/tasks/by-list/invalid")
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("got status %d, want %d", w.Code, http.StatusBadRequest)
@@ -305,9 +292,7 @@ func TestGetTasksByTagTimespanMetricsWeek(t *testing.T) {
 		Tags:      []models.Tag{urgentTag},
 	})
 
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/api/metrics/tasks/by-tag/week", nil)
-	r.ServeHTTP(w, req)
+	w := authedGet(r, "/api/metrics/tasks/by-tag/week")
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("got status %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
@@ -346,13 +331,9 @@ func TestGetTasksByTagTimespanMetricsWeek(t *testing.T) {
 }
 
 func TestGetTasksByTagTimespanMetricsInvalid(t *testing.T) {
-	t.Setenv("API_TOKEN", "test-token")
 	r, _ := setupTestRouter(t)
 
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/api/metrics/tasks/by-tag/invalid", nil)
-	req.Header.Set("Authorization", "Bearer test-token")
-	r.ServeHTTP(w, req)
+	w := authedGet(r, "/api/metrics/tasks/by-tag/invalid")
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("got status %d, want %d", w.Code, http.StatusBadRequest)

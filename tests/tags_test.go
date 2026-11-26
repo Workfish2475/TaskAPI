@@ -38,13 +38,37 @@ func authedGet(r http.Handler, url string) *httptest.ResponseRecorder {
 	return w
 }
 
+func authedPost(r http.Handler, path, body string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("POST", path, bytes.NewBufferString(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer test-token")
+	r.ServeHTTP(w, req)
+	return w
+}
+
+func authedPatch(r http.Handler, path, body string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("PATCH", path, bytes.NewBufferString(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer test-token")
+	r.ServeHTTP(w, req)
+	return w
+}
+
+func authedDelete(r http.Handler, path string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("DELETE", path, nil)
+	req.Header.Set("Authorization", "Bearer test-token")
+	r.ServeHTTP(w, req)
+	return w
+}
+
 func TestGetTag(t *testing.T) {
 	r, db := setupTestRouter(t)
 	db.Create(&models.Tag{Name: "errands"})
 
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/api/tags/1", nil)
-	r.ServeHTTP(w, req)
+	w := authedGet(r, "/api/tags/1")
 
 	if w.Code != http.StatusOK {
 		t.Errorf("got status %d, want %d", w.Code, http.StatusOK)
@@ -54,9 +78,7 @@ func TestGetTag(t *testing.T) {
 func TestGetTagNotFound(t *testing.T) {
 	r, _ := setupTestRouter(t)
 
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/api/tags/999", nil)
-	r.ServeHTTP(w, req)
+	w := authedGet(r, "/api/tags/999")
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("got status %d, want %d", w.Code, http.StatusNotFound)
@@ -66,12 +88,7 @@ func TestGetTagNotFound(t *testing.T) {
 func TestCreateTag(t *testing.T) {
 	r, db := setupTestRouter(t)
 
-	body := bytes.NewBufferString(`{"name":"errands","color":"#FF8800"}`)
-	req, _ := http.NewRequest("POST", "/api/tags", body)
-	req.Header.Set("Content-Type", "application/json")
-
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
+	w := authedPost(r, "/api/tags", `{"name":"errands","color":"#FF8800"}`)
 
 	if w.Code != http.StatusCreated {
 		t.Fatalf("got status %d, want %d", w.Code, http.StatusCreated)
@@ -92,11 +109,7 @@ func TestCreateTag(t *testing.T) {
 func TestCreateTagBadJSON(t *testing.T) {
 	r, _ := setupTestRouter(t)
 
-	req, _ := http.NewRequest("POST", "/api/tags", bytes.NewBufferString(`not json`))
-	req.Header.Set("Content-Type", "application/json")
-
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
+	w := authedPost(r, "/api/tags", `not json`)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("got status %d, want %d", w.Code, http.StatusBadRequest)
@@ -107,12 +120,7 @@ func TestUpdateTag(t *testing.T) {
 	r, db := setupTestRouter(t)
 	db.Create(&models.Tag{Name: "errands", Color: "#FF8800"})
 
-	body := bytes.NewBufferString(`{"name":"chores"}`)
-	req, _ := http.NewRequest("PATCH", "/api/tags/1", body)
-	req.Header.Set("Content-Type", "application/json")
-
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
+	w := authedPatch(r, "/api/tags/1", `{"name":"chores"}`)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("got status %d, want %d", w.Code, http.StatusOK)
@@ -131,12 +139,7 @@ func TestUpdateTag(t *testing.T) {
 func TestUpdateTagNotFound(t *testing.T) {
 	r, _ := setupTestRouter(t)
 
-	body := bytes.NewBufferString(`{"name":"chores"}`)
-	req, _ := http.NewRequest("PATCH", "/api/tags/999", body)
-	req.Header.Set("Content-Type", "application/json")
-
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
+	w := authedPatch(r, "/api/tags/999", `{"name":"chores"}`)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("got status %d, want %d", w.Code, http.StatusNotFound)
@@ -147,13 +150,35 @@ func TestUpdateTagBadJSON(t *testing.T) {
 	r, db := setupTestRouter(t)
 	db.Create(&models.Tag{Name: "errands"})
 
-	req, _ := http.NewRequest("PATCH", "/api/tags/1", bytes.NewBufferString(`not json`))
-	req.Header.Set("Content-Type", "application/json")
-
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
+	w := authedPatch(r, "/api/tags/1", `not json`)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("got status %d, want %d", w.Code, http.StatusBadRequest)
+	}
+}
+
+func TestDeleteTag(t *testing.T) {
+	r, db := setupTestRouter(t)
+	db.Create(&models.Tag{Name: "errands"})
+
+	w := authedDelete(r, "/api/tags/1")
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("got status %d, want %d", w.Code, http.StatusOK)
+	}
+
+	var saved models.Tag
+	if err := db.First(&saved, 1).Error; err == nil {
+		t.Errorf("tag should have been deleted")
+	}
+}
+
+func TestDeleteTagNotFound(t *testing.T) {
+	r, _ := setupTestRouter(t)
+
+	w := authedDelete(r, "/api/tags/999")
+
+	if w.Code != http.StatusNotFound {
+		t.Errorf("got status %d, want %d", w.Code, http.StatusNotFound)
 	}
 }
