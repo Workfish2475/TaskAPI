@@ -18,6 +18,7 @@ import (
 func setupTestRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 	gin.SetMode(gin.TestMode)
 
+	t.Setenv("API_TOKEN", "test-token")
 	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "test.db")), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
@@ -27,6 +28,14 @@ func setupTestRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 	r := gin.New()
 	routes.RegisterRoutes(r, db)
 	return r, db
+}
+
+func authedGet(r http.Handler, url string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("GET", url, nil)
+	req.Header.Set("Authorization", "Bearer test-token")
+	r.ServeHTTP(w, req)
+	return w
 }
 
 func TestGetTag(t *testing.T) {
