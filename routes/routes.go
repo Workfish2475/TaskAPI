@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/time/rate"
@@ -15,7 +16,8 @@ import (
 
 func RateLimiter() gin.HandlerFunc {
 	type client struct {
-		limiter *rate.Limiter
+		limiter  *rate.Limiter
+		lastSeen time.Time
 	}
 
 	rateLimit := 10
@@ -28,19 +30,37 @@ func RateLimiter() gin.HandlerFunc {
 		burstLimit = val
 	}
 
+	clientLimit := 10
+	if val, err := strconv.Atoi(os.Getenv("clientLimit")); err == nil {
+		clientLimit = val
+	}
+
 	var (
 		mu      sync.Mutex
 		clients = make(map[string]*client)
 	)
 
+	const maxIdle = 10 * time.Minute
+
 	return func(c *gin.Context) {
 		ip := c.ClientIP()
+		now := time.Now()
 
 		mu.Lock()
+
+		if len(clients) > clientLimit {
+			for k := range clients {
+				if now.Sub(clients[k].lastSeen) > maxIdle {
+					delete(clients, k)
+				}
+			}
+		}
+
 		if _, exists := clients[ip]; !exists {
 			clients[ip] = &client{limiter: rate.NewLimiter(rate.Limit(rateLimit), burstLimit)}
 		}
 		cl := clients[ip]
+		cl.lastSeen = now
 		mu.Unlock()
 
 		if !cl.limiter.Allow() {
