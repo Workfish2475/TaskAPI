@@ -83,10 +83,18 @@ func tokenAuthMiddleware() gin.HandlerFunc {
 	}
 }
 
+func authedHealthCheck() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"authed endpoint status": "ok"})
+	}
+}
+
 func RegisterRoutes(r *gin.Engine, db *gorm.DB) {
 	api := r.Group("/api", tokenAuthMiddleware())
 
 	api.Use(RateLimiter())
+
+	api.GET("health-check", authedHealthCheck())
 
 	RegisterTagRoutes(api, db)
 	RegisterListRoutes(api, db)
