@@ -64,12 +64,19 @@ func RateLimiter() gin.HandlerFunc {
 		mu.Unlock()
 
 		if !cl.limiter.Allow() {
+			c.Header("X-RateLimit-Limit", strconv.Itoa(rateLimit))
+			c.Header("X-RateLimit-Burst", strconv.Itoa(burstLimit))
+			c.Header("X-RateLimit-Remaining", "0")
 			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
 				"error": "rate limit exceeded",
 			})
 			return
 		}
 
+		remaining := max(0, int(cl.limiter.Tokens()))
+		c.Header("X-RateLimit-Limit", strconv.Itoa(rateLimit))
+		c.Header("X-RateLimit-Burst", strconv.Itoa(burstLimit))
+		c.Header("X-RateLimit-Remaining", strconv.Itoa(remaining))
 		c.Next()
 	}
 }
