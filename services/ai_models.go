@@ -1,6 +1,12 @@
 package services
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+	"errors"
+
+	"github.com/invopop/jsonschema"
+)
 
 type Provider int
 
@@ -9,6 +15,30 @@ const (
 	Anthropic
 	Gemini
 )
+
+func GenerateSchema[T any]() (map[string]any, error) {
+	reflector := jsonschema.Reflector{
+		AllowAdditionalProperties: false,
+		DoNotReference:            true,
+	}
+	var v T
+	schema := reflector.Reflect(v)
+
+	data, err := json.Marshal(schema)
+	if err != nil {
+		return nil, err
+	}
+
+	var rawSchema map[string]json.RawMessage
+	if err := json.Unmarshal(data, &rawSchema); err != nil {
+		return nil, err
+	}
+	result := make(map[string]any, len(rawSchema))
+	for key, value := range rawSchema {
+		result[key] = value
+	}
+	return result, nil
+}
 
 func (p Provider) String() string {
 	switch p {
@@ -31,7 +61,13 @@ type ModelService interface {
 func NewModelService(provider Provider, apiKey string) (ModelService, error) {
 	switch provider {
 	case OpenAI:
-		return &OpenAIClient{apiKey: apiKey}, nil
+		newClient, err := NewOpenAIClient()
+		if err != nil {
+			return nil, errors.New("Open AI API is not configured in environment")
+		}
+
+		return newClient, nil
+
 	case Anthropic:
 		return &AnthropicClient{apiKey: apiKey}, nil
 	case Gemini:
