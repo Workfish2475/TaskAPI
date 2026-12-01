@@ -12,10 +12,6 @@ import (
 	"github.com/openai/openai-go/v3/responses"
 )
 
-type suggestionPayload struct {
-	Suggestions []string `json:"suggestions"`
-}
-
 type OpenAIClient struct {
 	client openai.Client
 }

@@ -16,6 +16,10 @@ const (
 	Gemini
 )
 
+type suggestionPayload struct {
+	Suggestions []string `json:"suggestions"`
+}
+
 func GenerateSchema[T any]() (map[string]any, error) {
 	reflector := jsonschema.Reflector{
 		AllowAdditionalProperties: false,
@@ -69,7 +73,13 @@ func NewModelService(provider Provider, apiKey string) (ModelService, error) {
 		return newClient, nil
 
 	case Anthropic:
-		return &AnthropicClient{apiKey: apiKey}, nil
+		newClient, err := NewClaudeClient()
+		if err != nil {
+			return nil, errors.New("Anthropic API is not configured in environment")
+		}
+
+		return newClient, nil
+
 	case Gemini:
 		return &GeminiClient{apiKey: apiKey}, nil
 	default:
