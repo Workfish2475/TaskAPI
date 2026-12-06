@@ -39,7 +39,7 @@ func getTasksByListTimespanMetrics(db *gorm.DB) gin.HandlerFunc {
 
 		var lists []models.List
 		if err := db.WithContext(ctx).Find(&lists).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			respondInternalError(c, err)
 			return
 		}
 
@@ -49,7 +49,7 @@ func getTasksByListTimespanMetrics(db *gorm.DB) gin.HandlerFunc {
 			Select("list_id", "completed", "due_date").
 			Where("due_date >= ? AND due_date < ?", start, end).
 			Find(&tasks).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			respondInternalError(c, err)
 			return
 		}
 
@@ -113,7 +113,7 @@ func getTasksByTagTimespanMetrics(db *gorm.DB) gin.HandlerFunc {
 
 		var tags []models.Tag
 		if err := db.WithContext(ctx).Find(&tags).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			respondInternalError(c, err)
 			return
 		}
 
@@ -122,7 +122,7 @@ func getTasksByTagTimespanMetrics(db *gorm.DB) gin.HandlerFunc {
 			Preload("Tags").
 			Where("due_date >= ? AND due_date < ?", start, end).
 			Find(&tasks).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			respondInternalError(c, err)
 			return
 		}
 
@@ -264,7 +264,7 @@ func getTasksTimespanMetrics(db *gorm.DB) gin.HandlerFunc {
 			Where("due_date >= ? AND due_date < ?", start, end).
 			Find(&tasks).Error
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			respondInternalError(c, err)
 			return
 		}
 

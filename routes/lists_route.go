@@ -2,38 +2,48 @@ package routes
 
 import (
 	"net/http"
+	"strings"
 	"todoAPI/models"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
+type listInput struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Color       string `json:"color"`
+}
+
 func deleteList(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var list models.List
-		if err := db.First(&list, "id = ?", c.Param("id")).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"error": "list not found"})
+		if err := db.WithContext(c.Request.Context()).First(&list, "id = ?", c.Param("id")).Error; err != nil {
+			respondLookupError(c, err, "list not found")
 			return
 		}
 
-		// If the query parameter "include_tasks" is set to true, delete all tasks associated with the list
-		if c.Param("include_tasks") == "true" {
-			var tasks []models.Task
-			if err := db.Where("list_id = ?", list.ID).Find(&tasks).Error; err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-				return
-			}
+		// With ?include_tasks=true the list's tasks are deleted too. Otherwise
+		// they are detached (list_id = 0) so nothing points at a missing list.
+		includeTasks := c.Query("include_tasks") == "true"
 
-			for _, task := range tasks {
-				if err := db.Delete(&task).Error; err != nil {
-					c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-					return
+		err := db.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
+			if includeTasks {
+				if err := deleteTasksWhere(tx, "list_id = ?", list.ID); err != nil {
+					return err
+				}
+			} else {
+				if err := tx.Model(&models.Task{}).
+					Where("list_id = ?", list.ID).
+					Update("list_id", 0).Error; err != nil {
+					return err
 				}
 			}
-		}
 
-		if err := db.Delete(&list).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return tx.Delete(&list).Error
+		})
+		if err != nil {
+			respondInternalError(c, err)
 			return
 		}
 
@@ -44,30 +54,44 @@ func deleteList(db *gorm.DB) gin.HandlerFunc {
 func updateList(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var list models.List
-		if err := db.First(&list, "id = ?", c.Param("id")).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"error": "list not found"})
+		if err := db.WithContext(c.Request.Context()).First(&list, "id = ?", c.Param("id")).Error; err != nil {
+			respondLookupError(c, err, "list not found")
 			return
 		}
 
 		var input struct {
 			Name        *string `json:"name"`
 			Description *string `json:"description"`
+			Color       *string `json:"color"`
 		}
-
-		if err := c.ShouldBindJSON(&input); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		if !bindJSON(c, &input) {
 			return
 		}
 
 		if input.Name != nil {
-			list.Name = *input.Name
+			if msg := validateRequiredName("name", *input.Name); msg != "" {
+				respondBadRequest(c, msg)
+				return
+			}
+			list.Name = strings.TrimSpace(*input.Name)
 		}
 		if input.Description != nil {
+			if msg := validateDescription(*input.Description); msg != "" {
+				respondBadRequest(c, msg)
+				return
+			}
 			list.Description = *input.Description
 		}
+		if input.Color != nil {
+			if msg := validateColor(*input.Color); msg != "" {
+				respondBadRequest(c, msg)
+				return
+			}
+			list.Color = *input.Color
+		}
 
-		if err := db.Save(&list).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		if err := db.WithContext(c.Request.Context()).Save(&list).Error; err != nil {
+			respondInternalError(c, err)
 			return
 		}
 
@@ -77,14 +101,27 @@ func updateList(db *gorm.DB) gin.HandlerFunc {
 
 func createList(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var list models.List
-		if err := c.ShouldBindJSON(&list); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		var input listInput
+		if !bindJSON(c, &input) {
 			return
 		}
 
-		if err := db.Create(&list).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		if msg := firstError(
+			validateRequiredName("name", input.Name),
+			validateDescription(input.Description),
+			validateColor(input.Color),
+		); msg != "" {
+			respondBadRequest(c, msg)
+			return
+		}
+
+		list := models.List{
+			Name:        strings.TrimSpace(input.Name),
+			Description: input.Description,
+			Color:       input.Color,
+		}
+		if err := db.WithContext(c.Request.Context()).Create(&list).Error; err != nil {
+			respondInternalError(c, err)
 			return
 		}
 
@@ -95,8 +132,8 @@ func createList(db *gorm.DB) gin.HandlerFunc {
 func getLists(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var lists []models.List
-		if err := db.Find(&lists).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		if err := db.WithContext(c.Request.Context()).Find(&lists).Error; err != nil {
+			respondInternalError(c, err)
 			return
 		}
 
@@ -106,11 +143,9 @@ func getLists(db *gorm.DB) gin.HandlerFunc {
 
 func getList(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id := c.Param("id")
-
 		var list models.List
-		if err := db.First(&list, id).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"error": "list not found"})
+		if err := db.WithContext(c.Request.Context()).First(&list, "id = ?", c.Param("id")).Error; err != nil {
+			respondLookupError(c, err, "list not found")
 			return
 		}
 

@@ -2,7 +2,6 @@ package tests
 
 import (
 	"bytes"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -16,16 +15,27 @@ import (
 )
 
 func setupTestRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
+	return setupTestRouterWithToken(t, "test-token")
+}
+
+// setupTestRouterWithToken builds a router configured the way main does. An
+// empty token leaves API_TOKEN unset.
+func setupTestRouterWithToken(t *testing.T, token string) (*gin.Engine, *gorm.DB) {
 	gin.SetMode(gin.TestMode)
 
-	t.Setenv("API_TOKEN", "test-token")
+	t.Setenv("API_TOKEN", token)
 	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "test.db")), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	db.AutoMigrate(&models.List{}, &models.Tag{}, &models.Task{})
+	if err := db.AutoMigrate(&models.List{}, &models.Tag{}, &models.Task{}); err != nil {
+		t.Fatal(err)
+	}
 
 	r := gin.New()
+	if err := routes.ConfigureClientIP(r); err != nil {
+		t.Fatal(err)
+	}
 	routes.RegisterRoutes(r, db)
 	return r, db
 }
@@ -66,7 +76,7 @@ func authedDelete(r http.Handler, path string) *httptest.ResponseRecorder {
 
 func TestGetTag(t *testing.T) {
 	r, db := setupTestRouter(t)
-	db.Create(&models.Tag{Name: "errands"})
+	mustCreate(t, db, &models.Tag{Name: "errands"})
 
 	w := authedGet(r, "/api/tags/1")
 
@@ -95,7 +105,7 @@ func TestCreateTag(t *testing.T) {
 	}
 
 	var got models.Tag
-	json.Unmarshal(w.Body.Bytes(), &got)
+	decodeJSON(t, w, &got)
 	if got.Name != "errands" || got.ID == 0 {
 		t.Errorf("unexpected response: %+v", got)
 	}
@@ -118,7 +128,7 @@ func TestCreateTagBadJSON(t *testing.T) {
 
 func TestUpdateTag(t *testing.T) {
 	r, db := setupTestRouter(t)
-	db.Create(&models.Tag{Name: "errands", Color: "#FF8800"})
+	mustCreate(t, db, &models.Tag{Name: "errands", Color: "#FF8800"})
 
 	w := authedPatch(r, "/api/tags/1", `{"name":"chores"}`)
 
@@ -148,7 +158,7 @@ func TestUpdateTagNotFound(t *testing.T) {
 
 func TestUpdateTagBadJSON(t *testing.T) {
 	r, db := setupTestRouter(t)
-	db.Create(&models.Tag{Name: "errands"})
+	mustCreate(t, db, &models.Tag{Name: "errands"})
 
 	w := authedPatch(r, "/api/tags/1", `not json`)
 
@@ -159,7 +169,7 @@ func TestUpdateTagBadJSON(t *testing.T) {
 
 func TestDeleteTag(t *testing.T) {
 	r, db := setupTestRouter(t)
-	db.Create(&models.Tag{Name: "errands"})
+	mustCreate(t, db, &models.Tag{Name: "errands"})
 
 	w := authedDelete(r, "/api/tags/1")
 
