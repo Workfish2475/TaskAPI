@@ -10,15 +10,10 @@ import (
 	"gorm.io/gorm"
 )
 
-// tagRef lets clients reference existing tags as {"id": 1}. Only the ID is
-// read; any other tag fields in the payload are ignored.
 type tagRef struct {
 	ID uint `json:"id"`
 }
 
-// createTaskInput lists exactly the fields a client may set when creating a
-// task. Notably absent: id and the nested list object, so a request can't
-// choose its own primary key or create records through associations.
 type createTaskInput struct {
 	Title        string     `json:"title"`
 	Description  string     `json:"description"`
@@ -70,6 +65,7 @@ func resolveTags(db *gorm.DB, refs []tagRef) (tags []models.Tag, ok bool, err er
 		if _, dup := seen[ref.ID]; dup {
 			continue
 		}
+
 		seen[ref.ID] = struct{}{}
 		ids = append(ids, ref.ID)
 	}
