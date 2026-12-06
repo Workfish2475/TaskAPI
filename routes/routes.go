@@ -2,6 +2,7 @@ package routes
 
 import (
 	"crypto/subtle"
+	"errors"
 	"net/http"
 	"os"
 	"strconv"
@@ -116,10 +117,51 @@ func authedHealthCheck() gin.HandlerFunc {
 	}
 }
 
-func RegisterRoutes(r *gin.Engine, db *gorm.DB) {
-	api := r.Group("/api", tokenAuthMiddleware())
+// ValidateConfig checks the configuration the API cannot run safely without.
+// Call it at startup so a missing secret stops the process instead of turning
+// every request into a 500.
+func ValidateConfig() error {
+	if os.Getenv("API_TOKEN") == "" {
+		return errors.New("API_TOKEN must be set")
+	}
+	return nil
+}
 
-	api.Use(RateLimiter())
+// ConfigureClientIP decides which headers are trusted when working out a
+// client's IP, which the rate limiter keys on. By default no proxy is trusted,
+// so X-Forwarded-For is ignored and the TCP peer address is used.
+//
+//   - TRUSTED_PLATFORM=fly (or cloudflare) trusts the header that platform's
+//     edge sets, for deployments reachable only through that edge.
+//   - TRUSTED_PROXIES is a comma-separated list of proxy IPs/CIDRs whose
+//     X-Forwarded-For header is honored.
+func ConfigureClientIP(r *gin.Engine) error {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("TRUSTED_PLATFORM"))) {
+	case "":
+		r.TrustedPlatform = ""
+	case "fly":
+		r.TrustedPlatform = gin.PlatformFlyIO
+	case "cloudflare":
+		r.TrustedPlatform = gin.PlatformCloudflare
+	default:
+		return errors.New("TRUSTED_PLATFORM must be one of: fly, cloudflare")
+	}
+
+	var proxies []string
+	for _, p := range strings.Split(os.Getenv("TRUSTED_PROXIES"), ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			proxies = append(proxies, p)
+		}
+	}
+
+	return r.SetTrustedProxies(proxies)
+}
+
+func RegisterRoutes(r *gin.Engine, db *gorm.DB) {
+	// Order matters: the rate limiter must run before auth so requests with
+	// missing or wrong tokens are throttled too.
+	api := r.Group("/api")
+	api.Use(maxBodyMiddleware(maxBodyBytes), RateLimiter(), tokenAuthMiddleware())
 
 	api.GET("health-check", authedHealthCheck())
 

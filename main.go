@@ -15,11 +15,18 @@ func healthCheck(c *gin.Context) {
 }
 
 func main() {
+	if err := routes.ValidateConfig(); err != nil {
+		log.Fatal(err)
+	}
 
 	database := db.Connect()
 	db.PrepDB(database)
 
 	r := gin.Default()
+
+	if err := routes.ConfigureClientIP(r); err != nil {
+		log.Fatal(err)
+	}
 
 	r.GET("/health-check", healthCheck)
 

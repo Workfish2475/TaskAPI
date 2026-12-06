@@ -18,6 +18,7 @@ primary_region = 'dfw'
 [env]
   PORT = '8080'
   DB_PATH = '/data/todo.db'
+  TRUSTED_PLATFORM = 'fly'
 
 [mounts]
   source = 'data'

@@ -53,11 +53,11 @@ func TestGetTasksTimespanMetricsToday(t *testing.T) {
 	twoPM := todayStart.Add(14 * time.Hour)
 	yesterday := todayStart.Add(-4 * time.Hour)
 
-	db.Create(&models.Task{Title: "Morning done", Completed: true, DueDate: &nineAM})
-	db.Create(&models.Task{Title: "Morning todo", Completed: false, DueDate: &nineAM})
-	db.Create(&models.Task{Title: "Afternoon done", Completed: true, DueDate: &twoPM})
-	db.Create(&models.Task{Title: "Yesterday done", Completed: true, DueDate: &yesterday})
-	db.Create(&models.Task{Title: "No due date", Completed: true})
+	mustCreate(t, db, &models.Task{Title: "Morning done", Completed: true, DueDate: &nineAM})
+	mustCreate(t, db, &models.Task{Title: "Morning todo", Completed: false, DueDate: &nineAM})
+	mustCreate(t, db, &models.Task{Title: "Afternoon done", Completed: true, DueDate: &twoPM})
+	mustCreate(t, db, &models.Task{Title: "Yesterday done", Completed: true, DueDate: &yesterday})
+	mustCreate(t, db, &models.Task{Title: "No due date", Completed: true})
 
 	w := authedGet(r, "/api/metrics/tasks/timespan/today")
 
@@ -108,9 +108,9 @@ func TestGetTasksTimespanMetricsWeek(t *testing.T) {
 	wednesday := weekStart.AddDate(0, 0, 2).Add(10 * time.Hour)
 	lastWeek := weekStart.AddDate(0, 0, -1)
 
-	db.Create(&models.Task{Title: "Mon task", Completed: true, DueDate: &monday})
-	db.Create(&models.Task{Title: "Wed task", Completed: false, DueDate: &wednesday})
-	db.Create(&models.Task{Title: "Prev week", Completed: true, DueDate: &lastWeek})
+	mustCreate(t, db, &models.Task{Title: "Mon task", Completed: true, DueDate: &monday})
+	mustCreate(t, db, &models.Task{Title: "Wed task", Completed: false, DueDate: &wednesday})
+	mustCreate(t, db, &models.Task{Title: "Prev week", Completed: true, DueDate: &lastWeek})
 
 	w := authedGet(r, "/api/metrics/tasks/timespan/week")
 
@@ -147,9 +147,9 @@ func TestGetTasksTimespanMetricsYear(t *testing.T) {
 	juneTask := yearStart.AddDate(0, 5, 10)
 	prevYear := yearStart.AddDate(0, 0, -5)
 
-	db.Create(&models.Task{Title: "Jan done", Completed: true, DueDate: &janTask})
-	db.Create(&models.Task{Title: "Jun done", Completed: true, DueDate: &juneTask})
-	db.Create(&models.Task{Title: "Last year", Completed: true, DueDate: &prevYear})
+	mustCreate(t, db, &models.Task{Title: "Jan done", Completed: true, DueDate: &janTask})
+	mustCreate(t, db, &models.Task{Title: "Jun done", Completed: true, DueDate: &juneTask})
+	mustCreate(t, db, &models.Task{Title: "Last year", Completed: true, DueDate: &prevYear})
 
 	w := authedGet(r, "/api/metrics/tasks/timespan/year")
 
@@ -192,19 +192,19 @@ func TestGetTasksByListTimespanMetricsToday(t *testing.T) {
 	workList := models.List{Name: "Work", Color: "#3B82F6"}
 	homeList := models.List{Name: "Home", Color: "#10B981"}
 	emptyList := models.List{Name: "Empty", Color: "#F59E0B"}
-	db.Create(&workList)
-	db.Create(&homeList)
-	db.Create(&emptyList)
+	mustCreate(t, db, &workList)
+	mustCreate(t, db, &homeList)
+	mustCreate(t, db, &emptyList)
 
 	now := time.Now()
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	dueToday := todayStart.Add(3 * time.Hour)
 	dueYesterday := todayStart.Add(-3 * time.Hour)
 
-	db.Create(&models.Task{Title: "Ship PR", Completed: true, ListID: workList.ID, DueDate: &dueToday})
-	db.Create(&models.Task{Title: "Write docs", Completed: false, ListID: workList.ID, DueDate: &dueToday})
-	db.Create(&models.Task{Title: "Groceries", Completed: true, ListID: homeList.ID, DueDate: &dueToday})
-	db.Create(&models.Task{Title: "Old work task", Completed: true, ListID: workList.ID, DueDate: &dueYesterday})
+	mustCreate(t, db, &models.Task{Title: "Ship PR", Completed: true, ListID: workList.ID, DueDate: &dueToday})
+	mustCreate(t, db, &models.Task{Title: "Write docs", Completed: false, ListID: workList.ID, DueDate: &dueToday})
+	mustCreate(t, db, &models.Task{Title: "Groceries", Completed: true, ListID: homeList.ID, DueDate: &dueToday})
+	mustCreate(t, db, &models.Task{Title: "Old work task", Completed: true, ListID: workList.ID, DueDate: &dueYesterday})
 
 	w := authedGet(r, "/api/metrics/tasks/by-list/today")
 
@@ -259,9 +259,9 @@ func TestGetTasksByTagTimespanMetricsWeek(t *testing.T) {
 	urgentTag := models.Tag{Name: "urgent", Color: "#EF4444"}
 	backendTag := models.Tag{Name: "backend", Color: "#6366F1"}
 	unusedTag := models.Tag{Name: "unused", Color: "#9CA3AF"}
-	db.Create(&urgentTag)
-	db.Create(&backendTag)
-	db.Create(&unusedTag)
+	mustCreate(t, db, &urgentTag)
+	mustCreate(t, db, &backendTag)
+	mustCreate(t, db, &unusedTag)
 
 	now := time.Now()
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
@@ -271,21 +271,21 @@ func TestGetTasksByTagTimespanMetricsWeek(t *testing.T) {
 	inWeek := weekStart.Add(12 * time.Hour)
 	lastWeek := weekStart.AddDate(0, 0, -2)
 
-	db.Create(&models.Task{
+	mustCreate(t, db, &models.Task{
 		Title:     "Fix API bug",
 		Completed: true,
 		DueDate:   &inWeek,
 		Tags:      []models.Tag{urgentTag, backendTag},
 	})
 
-	db.Create(&models.Task{
+	mustCreate(t, db, &models.Task{
 		Title:     "Add index",
 		Completed: false,
 		DueDate:   &inWeek,
 		Tags:      []models.Tag{backendTag},
 	})
 
-	db.Create(&models.Task{
+	mustCreate(t, db, &models.Task{
 		Title:     "Last week task",
 		Completed: true,
 		DueDate:   &lastWeek,

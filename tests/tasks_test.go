@@ -16,7 +16,7 @@ func TestGetTasksSinceDateOnly(t *testing.T) {
 	start := time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC)
 	later := time.Date(2026, 11, 24, 16, 0, 0, 0, time.UTC)
 
-	db.Create(&[]models.Task{
+	mustCreate(t, db, &[]models.Task{
 		{Title: "before", DueDate: &before},
 		{Title: "start", DueDate: &start},
 		{Title: "later", DueDate: &later},
@@ -47,7 +47,7 @@ func TestGetTasksSinceDateTime(t *testing.T) {
 	morning := time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC)
 	afternoon := time.Date(2026, 11, 24, 16, 0, 0, 0, time.UTC)
 
-	db.Create(&[]models.Task{
+	mustCreate(t, db, &[]models.Task{
 		{Title: "morning", DueDate: &morning},
 		{Title: "afternoon", DueDate: &afternoon},
 	})
@@ -70,18 +70,18 @@ func TestGetTasksSinceInclusiveBoundary(t *testing.T) {
 	r, db := setupTestRouter(t)
 
 	boundary := time.Date(2026, 11, 24, 15, 30, 0, 0, time.UTC)
-	db.Create(&models.Task{Title: "boundary", DueDate: &boundary})
+	mustCreate(t, db, &models.Task{Title: "boundary", DueDate: &boundary})
 
 	w := authedGet(r, "/api/tasks/since?date="+url.QueryEscape("2026-11-24T15:30:00Z"))
 	var got []models.Task
-	json.Unmarshal(w.Body.Bytes(), &got)
+	decodeJSON(t, w, &got)
 	if len(got) != 1 {
 		t.Errorf("exact match should be included, got %+v", got)
 	}
 
 	w = authedGet(r, "/api/tasks/since?date="+url.QueryEscape("2026-11-24T15:30:01Z"))
 	got = nil
-	json.Unmarshal(w.Body.Bytes(), &got)
+	decodeJSON(t, w, &got)
 	if len(got) != 0 {
 		t.Errorf("one second later should exclude it, got %+v", got)
 	}
@@ -91,7 +91,7 @@ func TestGetTasksSinceTimeZones(t *testing.T) {
 	r, db := setupTestRouter(t)
 
 	due := time.Date(2026, 11, 24, 15, 30, 0, 0, time.UTC)
-	db.Create(&models.Task{Title: "task", DueDate: &due})
+	mustCreate(t, db, &models.Task{Title: "task", DueDate: &due})
 
 	for _, since := range []string{
 		"2026-11-24T15:30:00Z",
@@ -100,7 +100,7 @@ func TestGetTasksSinceTimeZones(t *testing.T) {
 	} {
 		w := authedGet(r, "/api/tasks/since?date="+url.QueryEscape(since))
 		var got []models.Task
-		json.Unmarshal(w.Body.Bytes(), &got)
+		decodeJSON(t, w, &got)
 		if len(got) != 1 {
 			t.Errorf("%s: got %d tasks, want 1", since, len(got))
 		}
@@ -128,7 +128,7 @@ func TestGetTasksUnchangedWithoutSince(t *testing.T) {
 	r, db := setupTestRouter(t)
 
 	due := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
-	db.Create(&[]models.Task{
+	mustCreate(t, db, &[]models.Task{
 		{Title: "old", DueDate: &due},
 		{Title: "done", Completed: true},
 	})

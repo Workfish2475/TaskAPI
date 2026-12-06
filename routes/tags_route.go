@@ -2,22 +2,31 @@ package routes
 
 import (
 	"net/http"
+	"strings"
 	"todoAPI/models"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
+const tagNameTakenMessage = "a tag with that name already exists"
+
 func deleteTag(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var tag models.Tag
-		if err := db.First(&tag, "id = ?", c.Param("id")).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"error": "tag not found"})
+		if err := db.WithContext(c.Request.Context()).First(&tag, "id = ?", c.Param("id")).Error; err != nil {
+			respondLookupError(c, err, "tag not found")
 			return
 		}
 
-		if err := db.Delete(&tag).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		err := db.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
+			if err := tx.Exec("DELETE FROM task_tags WHERE tag_id = ?", tag.ID).Error; err != nil {
+				return err
+			}
+			return tx.Delete(&tag).Error
+		})
+		if err != nil {
+			respondInternalError(c, err)
 			return
 		}
 
@@ -28,8 +37,8 @@ func deleteTag(db *gorm.DB) gin.HandlerFunc {
 func updateTag(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var tag models.Tag
-		if err := db.First(&tag, "id = ?", c.Param("id")).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"error": "tag not found"})
+		if err := db.WithContext(c.Request.Context()).First(&tag, "id = ?", c.Param("id")).Error; err != nil {
+			respondLookupError(c, err, "tag not found")
 			return
 		}
 
@@ -37,21 +46,32 @@ func updateTag(db *gorm.DB) gin.HandlerFunc {
 			Name  *string `json:"name"`
 			Color *string `json:"color"`
 		}
-		if err := c.ShouldBindJSON(&input); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		if !bindJSON(c, &input) {
 			return
 		}
 
 		if input.Name != nil {
-			tag.Name = *input.Name
+			if msg := validateRequiredName("name", *input.Name); msg != "" {
+				respondBadRequest(c, msg)
+				return
+			}
+			tag.Name = strings.TrimSpace(*input.Name)
 		}
 
 		if input.Color != nil {
+			if msg := validateColor(*input.Color); msg != "" {
+				respondBadRequest(c, msg)
+				return
+			}
 			tag.Color = *input.Color
 		}
 
-		if err := db.Save(&tag).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		if err := db.WithContext(c.Request.Context()).Save(&tag).Error; err != nil {
+			if isUniqueViolation(err) {
+				c.JSON(http.StatusConflict, gin.H{"error": tagNameTakenMessage})
+				return
+			}
+			respondInternalError(c, err)
 			return
 		}
 
@@ -61,14 +81,29 @@ func updateTag(db *gorm.DB) gin.HandlerFunc {
 
 func createTag(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var tag models.Tag
-		if err := c.ShouldBindJSON(&tag); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		var input struct {
+			Name  string `json:"name"`
+			Color string `json:"color"`
+		}
+		if !bindJSON(c, &input) {
 			return
 		}
 
-		if err := db.Create(&tag).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		if msg := firstError(
+			validateRequiredName("name", input.Name),
+			validateColor(input.Color),
+		); msg != "" {
+			respondBadRequest(c, msg)
+			return
+		}
+
+		tag := models.Tag{Name: strings.TrimSpace(input.Name), Color: input.Color}
+		if err := db.WithContext(c.Request.Context()).Create(&tag).Error; err != nil {
+			if isUniqueViolation(err) {
+				c.JSON(http.StatusConflict, gin.H{"error": tagNameTakenMessage})
+				return
+			}
+			respondInternalError(c, err)
 			return
 		}
 
@@ -79,8 +114,8 @@ func createTag(db *gorm.DB) gin.HandlerFunc {
 func getTags(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var tags []models.Tag
-		if err := db.Find(&tags).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		if err := db.WithContext(c.Request.Context()).Find(&tags).Error; err != nil {
+			respondInternalError(c, err)
 			return
 		}
 
@@ -90,11 +125,9 @@ func getTags(db *gorm.DB) gin.HandlerFunc {
 
 func getTag(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id := c.Param("id")
-
 		var tag models.Tag
-		if err := db.First(&tag, id).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"error": "tag not found"})
+		if err := db.WithContext(c.Request.Context()).First(&tag, "id = ?", c.Param("id")).Error; err != nil {
+			respondLookupError(c, err, "tag not found")
 			return
 		}
 
