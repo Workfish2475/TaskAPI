@@ -2,6 +2,7 @@ package routes
 
 import (
 	"crypto/subtle"
+	"errors"
 	"net/http"
 	"os"
 	"strconv"
@@ -116,10 +117,39 @@ func authedHealthCheck() gin.HandlerFunc {
 	}
 }
 
-func RegisterRoutes(r *gin.Engine, db *gorm.DB) {
-	api := r.Group("/api", tokenAuthMiddleware())
+func ValidateConfig() error {
+	if os.Getenv("API_TOKEN") == "" {
+		return errors.New("API_TOKEN must be set")
+	}
+	return nil
+}
 
-	api.Use(RateLimiter())
+func ConfigureClientIP(r *gin.Engine) error {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("TRUSTED_PLATFORM"))) {
+	case "":
+		r.TrustedPlatform = ""
+	case "fly":
+		r.TrustedPlatform = gin.PlatformFlyIO
+	case "cloudflare":
+		r.TrustedPlatform = gin.PlatformCloudflare
+	default:
+		return errors.New("TRUSTED_PLATFORM must be one of: fly, cloudflare")
+	}
+
+	var proxies []string
+	for _, p := range strings.Split(os.Getenv("TRUSTED_PROXIES"), ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			proxies = append(proxies, p)
+		}
+	}
+
+	return r.SetTrustedProxies(proxies)
+}
+
+func RegisterRoutes(r *gin.Engine, db *gorm.DB) {
+
+	api := r.Group("/api")
+	api.Use(RateLimiter(), tokenAuthMiddleware())
 
 	api.GET("health-check", authedHealthCheck())
 

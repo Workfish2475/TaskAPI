@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/invopop/jsonschema"
 )
@@ -17,7 +18,7 @@ const (
 )
 
 type suggestionPayload struct {
-	Suggestions []string `json:"suggestions"`
+	Suggestions []string `json:"suggestions" jsonschema_description:"Actionable follow-up task titles"`
 }
 
 func GenerateSchema[T any]() (map[string]any, error) {
@@ -44,6 +45,29 @@ func GenerateSchema[T any]() (map[string]any, error) {
 	return result, nil
 }
 
+func buildTaskSuggestionsRequest(tasks []any) (prompt string, schema map[string]any, err error) {
+	schema, err = GenerateSchema[suggestionPayload]()
+	if err != nil {
+		return "", nil, fmt.Errorf("generate task suggestions schema: %w", err)
+	}
+
+	tasksJSON, err := json.Marshal(tasks)
+	if err != nil {
+		return "", nil, fmt.Errorf("marshal tasks: %w", err)
+	}
+
+	prompt = "Suggest actionable follow-up tasks based on these existing tasks:\n" + string(tasksJSON)
+	return prompt, schema, nil
+}
+
+func parseSuggestions(text string) ([]string, error) {
+	var payload suggestionPayload
+	if err := json.Unmarshal([]byte(text), &payload); err != nil {
+		return nil, fmt.Errorf("unmarshal suggestions: %w", err)
+	}
+	return payload.Suggestions, nil
+}
+
 func (p Provider) String() string {
 	switch p {
 	case OpenAI:
@@ -58,7 +82,7 @@ func (p Provider) String() string {
 }
 
 type ModelService interface {
-	GetSuggestions(ctx context.Context, prompt string) ([]string, error)
+	GetSuggestions(ctx context.Context, prompt string) (string, error)
 	GetSuggestionsFromTasks(ctx context.Context, tasks []any) ([]string, error)
 }
 
@@ -81,8 +105,14 @@ func NewModelService(provider Provider, apiKey string) (ModelService, error) {
 		return newClient, nil
 
 	case Gemini:
-		return &GeminiClient{apiKey: apiKey}, nil
+		newClient, err := NewGeminiClient(apiKey)
+		if err != nil {
+			return nil, errors.New("Gemini API is not configured in environment")
+		}
+
+		return newClient, nil
+
 	default:
-		return nil, nil
+		return nil, fmt.Errorf("unsupported provider: %s", provider)
 	}
 }

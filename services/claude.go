@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -17,9 +16,9 @@ type AnthropicClient struct {
 }
 
 func NewClaudeClient() (*AnthropicClient, error) {
-	apiKey := os.Getenv("OPEN_AI_API")
+	apiKey := os.Getenv("ANTHROPIC_API_KEY")
 	if apiKey == "" {
-		return nil, errors.New("Anthopic API is not configured in environment")
+		return nil, errors.New("Anthropic API is not configured in environment")
 	}
 
 	client := anthropic.NewClient(
@@ -29,8 +28,19 @@ func NewClaudeClient() (*AnthropicClient, error) {
 	return &AnthropicClient{client: client}, nil
 }
 
-func (c *AnthropicClient) GetSuggestions(ctx context.Context, prompt string) ([]string, error) {
-	msgs, err := c.client.Messages.New(ctx, anthropic.MessageNewParams{
+// messageText concatenates all text blocks of a message into a single string.
+func messageText(msg *anthropic.Message) string {
+	var text strings.Builder
+	for _, block := range msg.Content {
+		if textBlock, ok := block.AsAny().(anthropic.TextBlock); ok {
+			text.WriteString(textBlock.Text)
+		}
+	}
+	return text.String()
+}
+
+func (c *AnthropicClient) GetSuggestions(ctx context.Context, prompt string) (string, error) {
+	msg, err := c.client.Messages.New(ctx, anthropic.MessageNewParams{
 		MaxTokens: 1024,
 		Messages: []anthropic.MessageParam{
 			anthropic.NewUserMessage(anthropic.NewTextBlock(prompt)),
@@ -38,33 +48,19 @@ func (c *AnthropicClient) GetSuggestions(ctx context.Context, prompt string) ([]
 		Model: anthropic.ModelClaudeOpus5_5,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("fetch suggestions from anthropic: %w", err)
+		return "", fmt.Errorf("anthropic messages request: %w", err)
 	}
 
-	var suggestions []string
-	for _, block := range msgs.Content {
-		if textBlock, ok := block.AsAny().(anthropic.TextBlock); ok {
-			suggestions = append(suggestions, textBlock.Text)
-		}
-	}
-
-	return suggestions, nil
+	return messageText(msg), nil
 }
 
 func (c *AnthropicClient) GetSuggestionsFromTasks(ctx context.Context, tasks []any) ([]string, error) {
-	schema, err := GenerateSchema[suggestionPayload]()
+	prompt, schema, err := buildTaskSuggestionsRequest(tasks)
 	if err != nil {
-		return nil, fmt.Errorf("generate task suggestions schema: %w", err)
+		return nil, err
 	}
 
-	tasksJSON, err := json.Marshal(tasks)
-	if err != nil {
-		return nil, fmt.Errorf("marshal tasks: %w", err)
-	}
-
-	prompt := "Suggest actionable follow-up tasks based on these existing tasks:\n" + string(tasksJSON)
-
-	msgs, err := c.client.Messages.New(ctx, anthropic.MessageNewParams{
+	msg, err := c.client.Messages.New(ctx, anthropic.MessageNewParams{
 		MaxTokens: 1024,
 		Messages: []anthropic.MessageParam{
 			anthropic.NewUserMessage(anthropic.NewTextBlock(prompt)),
@@ -80,17 +76,5 @@ func (c *AnthropicClient) GetSuggestionsFromTasks(ctx context.Context, tasks []a
 		return nil, fmt.Errorf("anthropic messages request: %w", err)
 	}
 
-	var combined strings.Builder
-	for _, block := range msgs.Content {
-		if textBlock, ok := block.AsAny().(anthropic.TextBlock); ok {
-			combined.WriteString(textBlock.Text)
-		}
-	}
-
-	var payload suggestionPayload
-	if err := json.Unmarshal([]byte(combined.String()), &payload); err != nil {
-		return nil, fmt.Errorf("unmarshal suggestions: %w", err)
-	}
-
-	return payload.Suggestions, nil
+	return parseSuggestions(messageText(msg))
 }

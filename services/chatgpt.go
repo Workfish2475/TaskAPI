@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -29,35 +28,23 @@ func NewOpenAIClient() (*OpenAIClient, error) {
 	return &OpenAIClient{client: client}, nil
 }
 
-func (c *OpenAIClient) GetSuggestions(ctx context.Context, prompt string) ([]string, error) {
+func (c *OpenAIClient) GetSuggestions(ctx context.Context, prompt string) (string, error) {
 	resp, err := c.client.Responses.New(ctx, responses.ResponseNewParams{
 		Input: responses.ResponseNewParamsInputUnion{OfString: openai.String(prompt)},
 		Model: openai.ChatModelGPT5_5,
 	})
 	if err != nil {
-		return nil, err
+		return "", fmt.Errorf("openai responses request: %w", err)
 	}
 
-	var parsed suggestionPayload
-	if err := json.Unmarshal([]byte(resp.OutputText()), &parsed); err != nil {
-		return nil, fmt.Errorf("parse suggestions: %w", err)
-	}
-
-	return parsed.Suggestions, nil
+	return resp.OutputText(), nil
 }
 
 func (c *OpenAIClient) GetSuggestionsFromTasks(ctx context.Context, tasks []any) ([]string, error) {
-	schema, err := GenerateSchema[suggestionPayload]()
+	prompt, schema, err := buildTaskSuggestionsRequest(tasks)
 	if err != nil {
-		return nil, fmt.Errorf("generate task suggestions schema: %w", err)
+		return nil, err
 	}
-
-	tasksJSON, err := json.Marshal(tasks)
-	if err != nil {
-		return nil, fmt.Errorf("marshal tasks: %w", err)
-	}
-
-	prompt := "Suggest actionable follow-up tasks based on these existing tasks:\n" + string(tasksJSON)
 
 	resp, err := c.client.Responses.New(ctx, responses.ResponseNewParams{
 		Input: responses.ResponseNewParamsInputUnion{OfString: openai.String(prompt)},
@@ -76,10 +63,5 @@ func (c *OpenAIClient) GetSuggestionsFromTasks(ctx context.Context, tasks []any)
 		return nil, fmt.Errorf("openai responses request: %w", err)
 	}
 
-	var payload suggestionPayload
-	if err := json.Unmarshal([]byte(resp.OutputText()), &payload); err != nil {
-		return nil, fmt.Errorf("unmarshal suggestions: %w", err)
-	}
-
-	return payload.Suggestions, nil
+	return parseSuggestions(resp.OutputText())
 }
