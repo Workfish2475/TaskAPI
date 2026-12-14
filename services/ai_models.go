@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/invopop/jsonschema"
 )
@@ -86,7 +87,20 @@ type ModelService interface {
 	GetSuggestionsFromTasks(ctx context.Context, tasks []any) ([]string, error)
 }
 
-func NewModelService(provider Provider, apiKey string) (ModelService, error) {
+func ParseProvider(s string) (Provider, error) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "openai", "chatgpt":
+		return OpenAI, nil
+	case "anthropic", "claude":
+		return Anthropic, nil
+	case "gemini":
+		return Gemini, nil
+	default:
+		return 0, fmt.Errorf("unknown provider %q", s)
+	}
+}
+
+func NewModelService(provider Provider) (ModelService, error) {
 	switch provider {
 	case OpenAI:
 		newClient, err := NewOpenAIClient()
@@ -105,7 +119,7 @@ func NewModelService(provider Provider, apiKey string) (ModelService, error) {
 		return newClient, nil
 
 	case Gemini:
-		newClient, err := NewGeminiClient(apiKey)
+		newClient, err := NewGeminiClient()
 		if err != nil {
 			return nil, errors.New("Gemini API is not configured in environment")
 		}

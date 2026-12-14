@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 
 	"google.golang.org/genai"
 	"google.golang.org/genai/interactions/models/interactions"
@@ -16,15 +17,17 @@ type GeminiClient struct {
 	client *genai.Client
 }
 
-func NewGeminiClient(apiKey string) (*GeminiClient, error) {
+func NewGeminiClient() (*GeminiClient, error) {
+	apiKey := os.Getenv("GEMINI_AI_API")
 	if apiKey == "" {
-		return nil, errors.New("Gemini API key is not configured")
+		return nil, errors.New("Gemini AI API is not configured in the environment")
 	}
 
 	client, err := genai.NewClient(context.Background(), &genai.ClientConfig{
 		APIKey:  apiKey,
 		Backend: genai.BackendGeminiAPI,
 	})
+
 	if err != nil {
 		return nil, fmt.Errorf("create gemini client: %w", err)
 	}

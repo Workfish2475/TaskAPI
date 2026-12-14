@@ -157,4 +157,5 @@ func RegisterRoutes(r *gin.Engine, db *gorm.DB) {
 	RegisterListRoutes(api, db)
 	RegisterTaskRoutes(api, db)
 	RegisterMetricsRoutes(api, db)
+	RegisterServiceRoutes(api, db)
 }
