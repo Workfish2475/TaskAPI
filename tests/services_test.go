@@ -2,7 +2,6 @@ package tests
 
 import (
 	"context"
-	"fmt"
 	"testing"
 	"todoAPI/services"
 )
@@ -24,6 +23,4 @@ func TestChatGPT(t *testing.T) {
 	if suggestions == "" {
 		t.Fatal("failed since suggestions call returned nothing")
 	}
-
-	fmt.Printf("suggestions : %s", suggestions)
 }
