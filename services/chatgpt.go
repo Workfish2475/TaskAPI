@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"todoAPI/models"
 
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
@@ -40,7 +41,7 @@ func (c *OpenAIClient) GetSuggestions(ctx context.Context, prompt string) (strin
 	return resp.OutputText(), nil
 }
 
-func (c *OpenAIClient) GetSuggestionsFromTasks(ctx context.Context, tasks []any) ([]string, error) {
+func (c *OpenAIClient) GetSuggestionsFromTasks(ctx context.Context, tasks []models.Task) ([]string, error) {
 	prompt, schema, err := buildTaskSuggestionsRequest(tasks)
 	if err != nil {
 		return nil, err

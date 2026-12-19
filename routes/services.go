@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -22,6 +23,18 @@ func buildDailySummaryPrompt(tasks []models.Task) string {
 	return b.String()
 }
 
+func getTodaysTasks(ctx context.Context, db *gorm.DB) ([]models.Task, error) {
+	now := time.Now()
+	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	end := start.AddDate(0, 0, 1)
+
+	var tasks []models.Task
+	err := db.WithContext(ctx).
+		Where("completed = ? AND due_date >= ? AND due_date < ?", false, start.UTC(), end.UTC()).
+		Find(&tasks).Error
+	return tasks, err
+}
+
 func aiDailySummary(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ctx := c.Request.Context()
@@ -32,16 +45,9 @@ func aiDailySummary(db *gorm.DB) gin.HandlerFunc {
 			return
 		}
 
-		now := time.Now()
-		start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-		end := start.AddDate(0, 0, 1)
-
-		var tasks []models.Task
-		err = db.WithContext(ctx).
-			Where("completed = ? AND due_date >= ? AND due_date < ?", false, start.UTC(), end.UTC()).
-			Find(&tasks).Error
+		tasks, err := getTodaysTasks(ctx, db)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
 			return
 		}
 
@@ -61,8 +67,41 @@ func aiDailySummary(db *gorm.DB) gin.HandlerFunc {
 	}
 }
 
+func suggestedTasks(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ctx := c.Request.Context()
+
+		provider, err := services.ParseProvider(c.DefaultQuery("provider", "anthropic"))
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		tasks, err := getTodaysTasks(ctx, db)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+			return
+		}
+
+		service, err := services.NewModelService(provider)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+
+		taskSuggestions, err := service.GetSuggestionsFromTasks(ctx, tasks)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{"suggestions": taskSuggestions})
+	}
+}
+
 func RegisterServiceRoutes(r *gin.RouterGroup, db *gorm.DB) {
 	group := r.Group("/services")
 
 	group.GET("/summary", aiDailySummary(db))
+	group.GET("/suggestions", suggestedTasks(db))
 }

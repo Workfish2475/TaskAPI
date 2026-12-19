@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"todoAPI/models"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
@@ -54,7 +55,7 @@ func (c *AnthropicClient) GetSuggestions(ctx context.Context, prompt string) (st
 	return messageText(msg), nil
 }
 
-func (c *AnthropicClient) GetSuggestionsFromTasks(ctx context.Context, tasks []any) ([]string, error) {
+func (c *AnthropicClient) GetSuggestionsFromTasks(ctx context.Context, tasks []models.Task) ([]string, error) {
 	prompt, schema, err := buildTaskSuggestionsRequest(tasks)
 	if err != nil {
 		return nil, err

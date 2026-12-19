@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"todoAPI/models"
 
 	"github.com/invopop/jsonschema"
 )
@@ -46,7 +47,7 @@ func GenerateSchema[T any]() (map[string]any, error) {
 	return result, nil
 }
 
-func buildTaskSuggestionsRequest(tasks []any) (prompt string, schema map[string]any, err error) {
+func buildTaskSuggestionsRequest(tasks []models.Task) (prompt string, schema map[string]any, err error) {
 	schema, err = GenerateSchema[suggestionPayload]()
 	if err != nil {
 		return "", nil, fmt.Errorf("generate task suggestions schema: %w", err)
@@ -84,7 +85,7 @@ func (p Provider) String() string {
 
 type ModelService interface {
 	GetSuggestions(ctx context.Context, prompt string) (string, error)
-	GetSuggestionsFromTasks(ctx context.Context, tasks []any) ([]string, error)
+	GetSuggestionsFromTasks(ctx context.Context, tasks []models.Task) ([]string, error)
 }
 
 func ParseProvider(s string) (Provider, error) {

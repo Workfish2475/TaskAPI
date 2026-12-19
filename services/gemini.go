@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"todoAPI/models"
 
 	"google.golang.org/genai"
 	"google.golang.org/genai/interactions/models/interactions"
@@ -56,7 +57,7 @@ func (c *GeminiClient) GetSuggestions(ctx context.Context, prompt string) (strin
 	})
 }
 
-func (c *GeminiClient) GetSuggestionsFromTasks(ctx context.Context, tasks []any) ([]string, error) {
+func (c *GeminiClient) GetSuggestionsFromTasks(ctx context.Context, tasks []models.Task) ([]string, error) {
 	prompt, schema, err := buildTaskSuggestionsRequest(tasks)
 	if err != nil {
 		return nil, err
