@@ -38,7 +38,7 @@ func aiDailySummary(db *gorm.DB) gin.HandlerFunc {
 
 		var tasks []models.Task
 		err = db.WithContext(ctx).
-			Where("completed = ? AND due_date >= ? AND due_date < ?", false, start, end).
+			Where("completed = ? AND due_date >= ? AND due_date < ?", false, start.UTC(), end.UTC()).
 			Find(&tasks).Error
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})

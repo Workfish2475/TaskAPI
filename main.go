@@ -7,6 +7,8 @@ import (
 	"todoAPI/db"
 	"todoAPI/routes"
 
+	"github.com/joho/godotenv"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -15,6 +17,11 @@ func healthCheck(c *gin.Context) {
 }
 
 func main() {
+
+	err := godotenv.Load()
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	database := db.Connect()
 	db.PrepDB(database)

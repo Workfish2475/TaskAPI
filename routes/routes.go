@@ -83,6 +83,7 @@ func RateLimiter() gin.HandlerFunc {
 }
 
 func tokenAuthMiddleware() gin.HandlerFunc {
+
 	expectedToken := os.Getenv("API_TOKEN")
 
 	return func(c *gin.Context) {

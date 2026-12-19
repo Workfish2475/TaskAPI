@@ -7,6 +7,7 @@ require (
 	github.com/gin-gonic/gin v1.12.0
 	github.com/glebarez/sqlite v1.11.0
 	github.com/invopop/jsonschema v0.14.0
+	github.com/joho/godotenv v1.5.1
 	github.com/openai/openai-go/v3 v3.108.0
 	golang.org/x/time v0.16.0
 	google.golang.org/genai v1.82.0
